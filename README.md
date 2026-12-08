@@ -37,13 +37,37 @@ That needs the `audio_tower` mapping upstream too.
 fleet tag once there is one). SwiftPM gives an identity to the first root declaration it meets,
 and a root naming ml-explore's URL resolves upstream's tags.
 
+## Registering beside a live recognizer
+
+Omni declares `.llm` **and** `.stt`, and the engine makes each registration the default for every
+capability it declares (last registration wins). A host that keeps Nemotron for live partials
+registers Omni **before** Nemotron (or calls `setDefault(_, for: .stt)` afterwards). `listen` /
+`transcribeLive` then stays on Nemotron, and the final goes to Omni per request with
+`engine.run(STTRequest(...), package: "lfm3-omni-llm")`. The package id is the first surface's name.
+
+**Acceptance (AB-A-0320), 2026-12-07:** in a scratch copy of mlx-engine-swift's
+`Examples/app-voice-client`, Omni replaced Qwen in `AppVoiceClient.prepare`, registered first, and
+no call changed. On one `MLXServeEngine` with Kokoro and Nemotron, in Release:
+- routes came out as `llm=lfm3-omni-llm`, `stt=nemotron-3.5-asr`;
+- `respond` gave a line, and replayed it exactly with the same seed;
+- `verdict` gave JSON that parses;
+- `speak` worked, and `listen` gave 15 partials on Nemotron;
+- the final through Omni read "I came in from the north path. The bridge is half gone. Have you
+  seen my brother?" in 0.67 s, on the residency `.llm` had loaded;
+- `.llm` worked again after it.
+
+Three models resident came to 3.23 GB after `prepare`, with a sampled peak of 5.75 GB. Evidence:
+`acceptance.txt` in the evidence folder.
+
 ## What's resident
 
 `load()` reads the language model and the audio encoder and projector. The vision tower and the
 speech stack (depth decoder, codebook embedding, LiquidCodec) are excluded and never read. The
 audio encoder is an on-demand component in mlx-swift-lm, so `load()` runs one second of silence
 through it once. That puts the encoder in the post-load floor, not in the first transcription's
-activation. Requests with images are refused (`unsupportedRequestFeature`).
+activation. Requests with images are refused (`unsupportedRequestFeature`). A transcript that
+reaches the `.stt` cap (512 tokens, far past a 30 s clip) throws instead of returning cut text:
+`STTResponse` has no finish reason to say so.
 
 ## Measured (2026-12-07, M5 Max 128 GB, macOS 27.3, Release, under `bridge gpu run`, GPU quiet)
 

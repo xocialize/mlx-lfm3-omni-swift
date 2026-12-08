@@ -341,6 +341,13 @@ public final class LFM3OmniPackage: ModelPackage {
         let generated = try await Self.generate(
             container: container, input: input,
             parameters: GenerateParameters(maxTokens: Self.sttMaxTokens, temperature: 0))
+        // `STTResponse` has no finish reason, so a cut transcript would read as complete. Say so
+        // instead: the clip is longer than this surface's envelope (or the model looped).
+        guard generated.finishReason != .length else {
+            throw PackageError.unsupportedRequestFeature(
+                "audio: the transcript reached \(Self.sttMaxTokens) tokens and was cut; "
+                    + "send clips of \(Int(LFM3OmniModel.sttEnvelopeSeconds)) s or less")
+        }
         return STTResponse(text: generated.text.trimmingCharacters(in: .whitespacesAndNewlines),
                            detectedLanguage: nil)
     }
