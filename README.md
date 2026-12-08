@@ -1,0 +1,90 @@
+# mlx-lfm3-omni-swift
+
+LiquidAI **LFM3-Omni-2B** as one MLXEngine package with two surfaces on one residency
+(AB-A-0320):
+
+- **`.llm`**: canonical `LLMRequest` → text. Omni does not reason, so there is no thinking to turn
+  off. `seed` is forwarded, `responseFormat` is grammar-constrained (`supportsStructuredOutput:
+  true`), `usage` is what mlx-swift-lm measured, and a `maxTokens` cut reads `.length`.
+- **`.stt`**: one-shot `STTRequest` → text. The model is prompted with the clip, the way LiquidAI's card
+  and the companion spike do it: system "Perform ASR in English.", then a user turn that is the audio alone.
+
+Module `MLXLFM3Omni`, registration `LFM3OmniPackage.registration`. Path A: mlx-swift-lm loads the
+architecture, so there is no Swift core here.
+
+## No live transcription
+
+Omni encodes the whole clip before it writes a word. A `LiveTranscribing` conformance would have
+to run the clip again on every update, so the package does not declare one. A host that wants
+partials keeps a streaming recognizer (Nemotron) for them and asks Omni for the final.
+
+## The runtime: a fork branch, for now
+
+LFM3-Omni is in ml-explore/mlx-swift-lm#782, which was still open on 2026-12-07. The package takes
+mlx-swift-lm from the fleet fork's branch **`fleet/lfm3-omni`** (xocialize/mlx-swift-lm):
+
+| Commit | What |
+|---|---|
+| `5c3eb02` | #782's head: main past 3.33.0, plus LFM3, the vision and Omni models, `UserInput+Audio` |
+| `596e09f` | mlx-swift from `xocialize/mlx-swift` 0.33.2 (AB-D-0264). Upstream tagged its own 0.33.1 on 2026-12-07, so a fork-named root beside an ml-explore declaration resolved a commit the fork doesn't have (AB-A-0392) |
+| `8b214ff` | Loads LiquidAI's MLX builds. `LFM3-Omni-2B-MLX-4bit`/`-8bit` (written by mlx-vlm) name the audio encoder `audio_tower`, and #782 knew only the original checkpoint's `audio_encoder`. The name is mapped and added to the audio component's namespaces. The encoder's sanitize checks shapes, so the MLX layouts pass through as they are |
+
+The package moves to an ml-explore release once #782 ships in one and loads the MLX builds.
+That needs the `audio_tower` mapping upstream too.
+
+**Consumers declare the forks at their root**, as for every fleet package:
+`xocialize/mlx-swift` (0.33.2 or later in 0.33) and `xocialize/mlx-swift-lm` (the branch, or the
+fleet tag once there is one). SwiftPM gives an identity to the first root declaration it meets,
+and a root naming ml-explore's URL resolves upstream's tags.
+
+## What's resident
+
+`load()` reads the language model and the audio encoder and projector. The vision tower and the
+speech stack (depth decoder, codebook embedding, LiquidCodec) are excluded and never read. The
+audio encoder is an on-demand component in mlx-swift-lm, so `load()` runs one second of silence
+through it once. That puts the encoder in the post-load floor, not in the first transcription's
+activation. Requests with images are refused (`unsupportedRequestFeature`).
+
+## Measured (2026-12-07, M5 Max 128 GB, macOS 27.3, Release, under `bridge gpu run`, GPU quiet)
+
+Evidence: `/Volumes/DEV_VOL1/Evidence/mlx-lfm3-omni-swift/`.
+
+**Footprint** (`RunLFM3Omni --mem-bench llm|stt`, phys_footprint, one process per run, two runs
+each):
+
+| Build | Floor after `load()` | `.llm` activation, 2,333-token conversation | `.stt` activation, 30 s clip | Declared floor / activation |
+|---|---|---|---|---|
+| 4-bit | 1.581–1.590 GB | 0.745 GB | 1.155–1.159 GB | 1.60 / 1.20 GB |
+| 8-bit | 2.335–2.344 GB | 0.647 GB | 1.091–1.092 GB | 2.36 / 1.15 GB |
+
+**ASR** (`RunLFM3Omni --asr`, the companion spike's 51 clips and normalization, AB-R-1017):
+
+| Build | Corpus WER | Exact | Median per clip | mlx-vlm 0.8.0 on the same clips |
+|---|---|---|---|---|
+| 4-bit | 0.0455 | 40/51 | 48 ms | 0.0455, 40/51, 143 ms; **all 51 transcripts identical** |
+| 8-bit | 0.0545 | 41/51 | 58 ms | 0.0576 |
+
+**Smoke** (`--smoke`, 4-bit): "2+2" → `4`; a 5-token cut finishes `.length`; structured JSON
+parses (`{"name": "Sam", "likes": "tea"}`); seed 7 at temperature 0.9 reproduces; a clip
+transcribes in 0.27 s.
+
+The 30 s clip is one 1.6 s line repeated. The model's transcript of it is degenerate, so treat
+the STT activation as a long-clip, long-output envelope, not a reading of real speech.
+
+## Gates
+
+```bash
+swift test                                       # 15 offline tests: manifest, store, mapping, CAN
+swift build -c release --product RunLFM3Omni
+bridge gpu run --who mlx-think:lfm3-omni -- .build/release/RunLFM3Omni --smoke --models-root <dir>
+bridge gpu run --who mlx-think:lfm3-omni -- .build/release/RunLFM3Omni --asr <manifest.json> --models-root <dir>
+bridge gpu run --who mlx-think:lfm3-omni -- .build/release/RunLFM3Omni --mem-bench llm|stt [--quant 8bit] --models-root <dir>
+```
+
+On this Mac the weights are flat under `/Volumes/DEV_VOL1/Models/Models/` (the
+`/Volumes/DEV_VOL1/Models/models--LiquidAI--LFM3-Omni-2B-MLX-*` folders are empty `refs` stubs).
+
+## Licence
+
+Code MIT. Weights: LFM Open License v1.0 (`lfmOpen1`, allowlisted, US$10 M revenue gate). The
+runtime (mlx-swift-lm and #782) is MIT.
