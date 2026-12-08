@@ -28,7 +28,7 @@ collide with it:
 | Commit | What |
 |---|---|
 | `5c3eb02` | #782's head: main past 3.33.0, plus LFM3, the vision and Omni models, `UserInput+Audio` |
-| `596e09f` | mlx-swift from `xocialize/mlx-swift` 0.33.2 (AB-D-0264). Upstream tagged its own 0.33.1 on 2026-12-07, so a fork-named root beside an ml-explore declaration resolved a commit the fork doesn't have (AB-A-0392) |
+| `596e09f` | mlx-swift from `xocialize/mlx-swift` 0.33.2 (AB-D-0264), in place of ml-explore's URL. Upstream tagged its own 0.33.1 on 2026-12-07. A local `.package(path:)` checkout of the PR, which counts as a root, then gave ml-explore's tag list and resolved a commit the fork doesn't have (AB-A-0392). Remote dependencies resolve the fork either way |
 | `8b214ff` | Loads LiquidAI's MLX builds. `LFM3-Omni-2B-MLX-4bit`/`-8bit` (written by mlx-vlm) name the audio encoder `audio_tower`, and #782 knew only the original checkpoint's `audio_encoder`. The name is mapped and added to the audio component's namespaces. The encoder's sanitize checks shapes, so the MLX layouts pass through as they are |
 
 The package moves to an ml-explore release once #782 ships in one and loads the MLX builds.
@@ -79,8 +79,13 @@ each):
 
 | Build | Floor after `load()` | `.llm` activation, 2,333-token conversation | `.stt` activation, 30 s clip | Declared floor / activation |
 |---|---|---|---|---|
-| 4-bit | 1.581–1.590 GB | 0.745 GB | 1.155–1.159 GB | 1.60 / 1.20 GB |
-| 8-bit | 2.335–2.344 GB | 0.647 GB | 1.091–1.092 GB | 2.36 / 1.15 GB |
+| 4-bit | 1.584–1.593 GB (one read 1.625) | 0.745 GB | 1.155–1.159 GB | 1.65 / 1.20 GB |
+| 8-bit | 2.337–2.346 GB | 0.647 GB | 1.091–1.093 GB | 2.40 / 1.15 GB |
+
+The floor is phys right after `load()` returns, the way a host reads it (`--floor`, five
+processes per build). Reads vary by about 40 MB from process to process, so the declaration
+leaves more than 50 MB over every reading. v0.1.0 declared 1.60 / 2.36 GB, which was too tight:
+it sat below the 1.625 GB read.
 
 **ASR** (`RunLFM3Omni --asr`, the companion spike's 51 clips and normalization, AB-R-1017):
 
@@ -100,7 +105,7 @@ to 1,158,889,496, with a 512-token transcript. At 4-bit that repeated clip now e
 truncation error, because the model loops on it. Measure with a real clip: `--mem-bench stt --wav
 <30 s of speech>`.
 
-The release figures above come from the fresh-clone gate of 4f5297b (runtime tag 3.33.100), run
+The ASR and activation figures come from the fresh-clone gate of 4f5297b (runtime tag 3.33.100), run
 from the clone's binary under the GPU lock (7 of 7 runs quiet). Evidence:
 `/Volumes/DEV_VOL1/Evidence/mlx-lfm3-omni-swift-0.1.0/`.
 
@@ -108,6 +113,7 @@ from the clone's binary under the GPU lock (7 of 7 runs quiet). Evidence:
 
 ```bash
 swift test                                       # 15 offline tests: manifest, store, mapping, CAN
+bridge gpu run --who mlx-think:lfm3-omni -- .build/release/RunLFM3Omni --floor [--quant 8bit] --models-root <dir>
 swift build -c release --product RunLFM3Omni
 bridge gpu run --who mlx-think:lfm3-omni -- .build/release/RunLFM3Omni --smoke --models-root <dir>
 bridge gpu run --who mlx-think:lfm3-omni -- .build/release/RunLFM3Omni --asr <manifest.json> --models-root <dir>

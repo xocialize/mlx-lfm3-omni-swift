@@ -210,14 +210,21 @@ func asr(manifest: String) async throws {
     }
 }
 
+/// The floor as a host sees it: phys_footprint right after `load()` returns, nothing else.
+func floorRead() async throws {
+    let package = LFM3OmniPackage(configuration: configuration)
+    try await package.load()
+    let floor = physFootprintBytes()
+    print("[floor] \(model.displayName) bytes=\(floor) (\(gb(floor))) declared=\(model.residentBytes)")
+}
+
 func memBench(_ scenario: String) async throws {
     let sampler = PhysSampler()
     let before = physFootprintBytes()
     let package = LFM3OmniPackage(configuration: configuration)
     let t0 = Date()
     try await package.load()
-    MLX.Memory.clearCache()
-    let floor = physFootprintBytes()
+    let floor = physFootprintBytes()   // as a host sees it: no extra clearCache after load()
     print(String(format: "[mem-bench] %@ · %@ · load %.2f s", model.displayName, scenario,
                  Date().timeIntervalSince(t0)))
     print("[mem-bench] phys before load \(gb(before)) · resident floor (post-load) \(gb(floor)) "
@@ -258,9 +265,11 @@ if args.contains("--smoke") {
     try await smoke()
 } else if let manifest = value("--asr") {
     try await asr(manifest: manifest)
+} else if args.contains("--floor") {
+    try await floorRead()
 } else if let scenario = value("--mem-bench") {
     try await memBench(scenario)
 } else {
-    print("usage: RunLFM3Omni --smoke | --asr <manifest.json> | --mem-bench llm|stt "
+    print("usage: RunLFM3Omni --smoke | --floor | --asr <manifest.json> | --mem-bench llm|stt "
           + "[--quant 4bit|8bit] [--models-root <dir>] [--wav <file>]")
 }

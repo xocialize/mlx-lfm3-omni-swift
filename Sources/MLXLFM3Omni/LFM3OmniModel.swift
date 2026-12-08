@@ -37,14 +37,15 @@ public enum LFM3OmniModel: String, Sendable, Codable, CaseIterable {
     public static let sttEnvelopeSeconds = 30.0
 
     /// Resident floor after `load()`: language model, audio encoder and projector (vision and the
-    /// speech stack are never loaded). Measured 2026-12-07, Release, M5 Max, phys_footprint read
-    /// right after `load()`, one process per run (`RunLFM3Omni --mem-bench`): 4-bit
-    /// 1,580,976,024 to 1,590,183,904 bytes over six runs; 8-bit 2,334,853,568 to 2,344,323,544.
-    /// Declared just above the highest reading.
+    /// speech stack are never loaded). Measured 2026-12-08, Release, M5 Max: phys_footprint right
+    /// after `load()` returns, one process per read (`RunLFM3Omni --floor`). 4-bit 1,584,072,600 to
+    /// 1,592,575,896 bytes over five reads; 8-bit 2,337,049,072 to 2,345,929,152. Reads in other
+    /// processes vary by about 40 MB (one smoke run read 1.625 GB), so the declaration leaves more
+    /// than 50 MB over every reading so far.
     public var residentBytes: UInt64 {
         switch self {
-        case .int4: return 1_600_000_000
-        case .int8: return 2_360_000_000
+        case .int4: return 1_650_000_000
+        case .int8: return 2_400_000_000
         }
     }
 

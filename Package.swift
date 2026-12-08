@@ -29,7 +29,8 @@ let package = Package(
         // their root, or an ml-explore root resolves upstream's tags, which have no LFM3-Omni.
         .package(url: "https://github.com/xocialize/mlx-swift-lm", .upToNextMinor(from: "3.33.100")),
         // The fleet's mlx-swift. 0.33.2, not 0.33.1: upstream tagged its own 0.33.1 on
-        // 2026-12-07 (AB-A-0392), and the fork's 0.33.2 is above it.
+        // 2026-12-07 (AB-A-0392). The fork's 0.33.2 is above it, so a root that names ml-explore's
+        // URL can't settle on upstream's unpatched 0.33.1 while this floor holds.
         .package(url: "https://github.com/xocialize/mlx-swift", .upToNextMinor(from: "0.33.2")),
         .package(url: "https://github.com/huggingface/swift-huggingface", from: "0.9.0"),
         .package(url: "https://github.com/huggingface/swift-transformers", from: "1.2.1"),
