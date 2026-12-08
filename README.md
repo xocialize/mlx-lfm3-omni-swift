@@ -72,7 +72,7 @@ reaches the `.stt` cap (512 tokens, far past a 30 s clip) throws instead of retu
 
 ## Measured (2026-12-07, M5 Max 128 GB, macOS 27.3, Release, under `bridge gpu run`, GPU quiet)
 
-Evidence: `/Volumes/DEV_VOL1/Evidence/mlx-lfm3-omni-swift/`.
+Development runs: `/Volumes/DEV_VOL1/Evidence/mlx-lfm3-omni-swift/`.
 
 **Footprint** (`RunLFM3Omni --mem-bench llm|stt`, phys_footprint, one process per run, two runs
 each):
@@ -93,8 +93,16 @@ each):
 parses (`{"name": "Sam", "likes": "tea"}`); seed 7 at temperature 0.9 reproduces; a clip
 transcribes in 0.27 s.
 
-The 30 s clip is one 1.6 s line repeated. The model's transcript of it is degenerate, so treat
-the STT activation as a long-clip, long-output envelope, not a reading of real speech.
+The STT activation is the audio encoder working over 30 s, not decoding. Two clips agree to
+0.1 %: 17 distinct companion lines (79 words, `companion-30s.wav` in the evidence folder) read
+1,156,022,296 bytes (4-bit) and 1,091,698,736 (8-bit). One line repeated to 30 s read 1,154,940,952
+to 1,158,889,496, with a 512-token transcript. At 4-bit that repeated clip now ends in the
+truncation error, because the model loops on it. Measure with a real clip: `--mem-bench stt --wav
+<30 s of speech>`.
+
+The release figures above come from the fresh-clone gate of 4f5297b (runtime tag 3.33.100), run
+from the clone's binary under the GPU lock (7 of 7 runs quiet). Evidence:
+`/Volumes/DEV_VOL1/Evidence/mlx-lfm3-omni-swift-0.1.0/`.
 
 ## Gates
 
