@@ -5,7 +5,7 @@ import PackageDescription
 // residency: `.llm` (text in, text out, no thinking) and `.stt` (one-shot transcription). Path A:
 // mlx-swift-lm loads the architecture, so there is no Swift core here (AB-A-0320).
 //
-// The runtime is the fleet fork of mlx-swift-lm on branch `fleet/lfm3-omni`: ml-explore/
+// The runtime is the fleet fork of mlx-swift-lm, tag 3.33.100 (branch `fleet/lfm3-omni`): ml-explore/
 // mlx-swift-lm#782 (LFM3-Omni, open at the time of writing) at 5c3eb02, plus two fleet commits:
 // mlx-swift from the fleet fork (AB-D-0264, AB-A-0392) and loading LiquidAI's MLX builds, whose
 // audio encoder is named `audio_tower`. Back to an ml-explore release once #782 ships in one and
@@ -23,8 +23,11 @@ let package = Package(
         .package(url: "https://github.com/xocialize/mlx-engine-swift", from: "0.82.1"),
         // JSON grammar-constrained decoding (the responseFormat runtime shared with qwen/gemma).
         .package(url: "https://github.com/xocialize/mlx-constrained-decoding-swift", from: "0.1.0"),
-        // LFM3-Omni lives only on the fleet fork's branch until #782 ships upstream.
-        .package(url: "https://github.com/xocialize/mlx-swift-lm", branch: "fleet/lfm3-omni"),
+        // LFM3-Omni lives only on the fleet fork until #782 ships upstream: 3.33.100 = #782 at
+        // 5c3eb02 + the two fleet commits (8b214ff). Numbered far above any upstream 3.33 patch so
+        // an upstream tag can't collide with it (AB-A-0392's lesson). Consumers name this URL at
+        // their root, or an ml-explore root resolves upstream's tags, which have no LFM3-Omni.
+        .package(url: "https://github.com/xocialize/mlx-swift-lm", .upToNextMinor(from: "3.33.100")),
         // The fleet's mlx-swift. 0.33.2, not 0.33.1: upstream tagged its own 0.33.1 on
         // 2026-12-07 (AB-A-0392), and the fork's 0.33.2 is above it.
         .package(url: "https://github.com/xocialize/mlx-swift", .upToNextMinor(from: "0.33.2")),

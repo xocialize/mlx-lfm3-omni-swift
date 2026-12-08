@@ -21,7 +21,9 @@ partials keeps a streaming recognizer (Nemotron) for them and asks Omni for the 
 ## The runtime: a fork branch, for now
 
 LFM3-Omni is in ml-explore/mlx-swift-lm#782, which was still open on 2026-12-07. The package takes
-mlx-swift-lm from the fleet fork's branch **`fleet/lfm3-omni`** (xocialize/mlx-swift-lm):
+mlx-swift-lm from the fleet fork, tag **`3.33.100`** (xocialize/mlx-swift-lm, branch
+`fleet/lfm3-omni`). The number sits far above any upstream 3.33 patch so an upstream tag can't
+collide with it:
 
 | Commit | What |
 |---|---|
@@ -33,8 +35,7 @@ The package moves to an ml-explore release once #782 ships in one and loads the 
 That needs the `audio_tower` mapping upstream too.
 
 **Consumers declare the forks at their root**, as for every fleet package:
-`xocialize/mlx-swift` (0.33.2 or later in 0.33) and `xocialize/mlx-swift-lm` (the branch, or the
-fleet tag once there is one). SwiftPM gives an identity to the first root declaration it meets,
+`xocialize/mlx-swift` (0.33.2 or later in 0.33) and `xocialize/mlx-swift-lm` (`from: "3.33.100"`). SwiftPM gives an identity to the first root declaration it meets,
 and a root naming ml-explore's URL resolves upstream's tags.
 
 ## Registering beside a live recognizer
